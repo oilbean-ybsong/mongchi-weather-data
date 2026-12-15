@@ -14,8 +14,10 @@ import urllib.request
 
 import numpy as np
 
-# 한반도 주변 범위
+# CAMS: 한반도 주변 범위
 NORTH, SOUTH, WEST, EAST = 44.0, 30.0, 120.0, 135.0
+# 바람 지도: 동아시아·북서태평양 (중국 동부, 일본, 대만, 러시아 연해주 포함), 0.5° 격자
+W_NORTH, W_SOUTH, W_WEST, W_EAST, W_RES = 55.0, 15.0, 100.0, 160.0, 0.5
 OUT = os.environ.get("OUT_DIR", "site")
 UA = {"User-Agent": "mongchi-weather-pipeline/1.0"}
 
@@ -33,10 +35,10 @@ def http_get(url, path):
 # ---------------- GFS ----------------
 def gfs_url(day, cycle, fh):
     return (
-        "https://nomads.ncep.noaa.gov/cgi-bin/filter_gfs_0p25.pl"
-        f"?dir=%2Fgfs.{day}%2F{cycle:02d}%2Fatmos&file=gfs.t{cycle:02d}z.pgrb2.0p25.f{fh:03d}"
+        "https://nomads.ncep.noaa.gov/cgi-bin/filter_gfs_0p50.pl"
+        f"?dir=%2Fgfs.{day}%2F{cycle:02d}%2Fatmos&file=gfs.t{cycle:02d}z.pgrb2full.0p50.f{fh:03d}"
         "&var_UGRD=on&var_VGRD=on&lev_10_m_above_ground=on&subregion="
-        f"&toplat={NORTH}&leftlon={WEST}&rightlon={EAST}&bottomlat={SOUTH}"
+        f"&toplat={W_NORTH}&leftlon={W_WEST}&rightlon={W_EAST}&bottomlat={W_SOUTH}"
     )
 
 
@@ -77,9 +79,9 @@ def build_wind(now, hours=range(0, 49, 3)):
             grbs.close()
             log("  f%03d ok" % fh)
     return {
-        "source": "NOAA GFS 0.25deg 10m wind",
+        "source": "NOAA GFS 0.5deg 10m wind",
         "ref": ref.strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "lat0": lat0, "lon0": lon0, "dlat": 0.25, "dlon": 0.25, "nx": nx, "ny": ny,
+        "lat0": lat0, "lon0": lon0, "dlat": W_RES, "dlon": W_RES, "nx": nx, "ny": ny,
         "scale": 10, "steps": steps,
     }
 
