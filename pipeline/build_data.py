@@ -86,6 +86,47 @@ def build_wind(now, hours=range(0, 49, 3)):
     }
 
 
+def gfs_global_url(day, cycle, fh):
+    return (
+        "https://nomads.ncep.noaa.gov/cgi-bin/filter_gfs_1p00.pl"
+        f"?dir=%2Fgfs.{day}%2F{cycle:02d}%2Fatmos&file=gfs.t{cycle:02d}z.pgrb2.1p00.f{fh:03d}"
+        "&var_UGRD=on&var_VGRD=on&lev_10_m_above_ground=on"
+    )
+
+
+def build_global_wind(now, out_dir, hours=range(0, 49, 3)):
+    """전지구 1° 바람. 시간별 파일 = int8 u[ny*nx] + int8 v[ny*nx] (0.5 m/s 단위)."""
+    import pygrib
+
+    day, cycle, ref = latest_gfs_cycle(now)
+    os.makedirs(out_dir, exist_ok=True)
+    steps = []
+    meta = {}
+    with tempfile.TemporaryDirectory() as td:
+        for fh in hours:
+            p = os.path.join(td, f"g{fh:03d}.grb2")
+            http_get(gfs_global_url(day, cycle, fh), p)
+            grbs = pygrib.open(p)
+            u, lats, lons = grbs.select(shortName="10u")[0].data()
+            v = grbs.select(shortName="10v")[0].data()[0]
+            grbs.close()
+            if lats[0, 0] < lats[-1, 0]:
+                u, v, lats = u[::-1], v[::-1], lats[::-1]
+            ny, nx = u.shape
+            meta = {"lat0": float(lats[0, 0]), "lon0": float(lons[0, 0]), "nx": nx, "ny": ny}
+            q = lambda a: np.clip(np.round(np.asarray(a) * 2), -127, 127).astype(np.int8)
+            name = f"f{fh:03d}.bin"
+            with open(os.path.join(out_dir, name), "wb") as f:
+                f.write(q(u).tobytes() + q(v).tobytes())
+            t = ref + dt.timedelta(hours=fh)
+            steps.append({"t": t.strftime("%Y-%m-%dT%H:%M:%SZ"), "file": name})
+            log("  global f%03d ok" % fh)
+    index = {"source": "NOAA GFS 1.0deg 10m wind", "ref": ref.strftime("%Y-%m-%dT%H:%M:%SZ"),
+             "dlat": 1.0, "dlon": 1.0, "scale": 2, "steps": steps, **meta}
+    with open(os.path.join(out_dir, "index.json"), "w") as f:
+        json.dump(index, f, separators=(",", ":"))
+
+
 # ---------------- CAMS ----------------
 def build_cams(now):
     import cdsapi
@@ -157,6 +198,10 @@ def main():
             json.dump(wind, f, separators=(",", ":"))
     except Exception as e:  # 한쪽이 실패해도 다른 쪽은 올린다
         log("wind failed:", repr(e)); ok = False
+    try:
+        build_global_wind(now, os.path.join(OUT, "wind"))
+    except Exception as e:
+        log("global wind failed:", repr(e)); ok = False
     if os.environ.get("ADS_KEY"):
         try:
             cams = build_cams(now)
