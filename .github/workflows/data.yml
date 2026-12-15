@@ -1,0 +1,41 @@
+name: mongchi-data
+on:
+  schedule:
+    - cron: "40 */6 * * *"   # 6시간마다 (GFS 갱신 주기)
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["pipeline/**", ".github/workflows/**"]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r pipeline/requirements.txt
+      - name: Build data
+        env:
+          ADS_KEY: ${{ secrets.ADS_KEY }}
+          OUT_DIR: site
+        run: python pipeline/build_data.py || echo "일부 데이터 실패(로그 확인)"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
