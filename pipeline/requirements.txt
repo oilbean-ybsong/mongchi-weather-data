@@ -3,3 +3,4 @@ pygrib
 cdsapi>=0.7.4
 xarray
 netCDF4
+requests

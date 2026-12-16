@@ -1,7 +1,7 @@
 name: mongchi-data
 on:
   schedule:
-    - cron: "40 */6 * * *"   # 6시간마다 (GFS 갱신 주기)
+    - cron: "50 * * * *"   # 매시 50분: 기상청 초단기(매시 30분 발표, 45분 제공) 직후
   workflow_dispatch:
   push:
     branches: [main]
@@ -12,23 +12,41 @@ permissions:
   id-token: write
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      OUT_DIR: site
+      PAGES_URL: https://oilbean-ybsong.github.io/mongchi-weather-data
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -r pipeline/requirements.txt
-      - name: Build data
+      - run: pip install requests
+      - name: 직전 배포본 받기
+        run: python pipeline/mirror.py
+      - name: 바람·CAMS (6시간마다)
         env:
           ADS_KEY: ${{ secrets.ADS_KEY }}
-          OUT_DIR: site
-        run: python pipeline/build_data.py || echo "일부 데이터 실패(로그 확인)"
-      - name: Add static pages (개인정보처리방침 등)
+        run: |
+          if [ "$(python pipeline/due.py 6)" = "yes" ]; then
+            pip install -r pipeline/requirements.txt
+            OUT_DIR=fresh python pipeline/build_data.py || echo "일부 바람 데이터 실패(로그 확인)"
+            if [ -f fresh/wind/index.json ]; then rm -rf site/wind; python pipeline/mark_wind.py; fi
+            mkdir -p site && cp -r fresh/. site/
+          else
+            echo "바람: 아직 6시간 안 됨, 이전 파일 사용"
+          fi
+      - name: 기상청·에어코리아
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+        run: python pipeline/build_kma.py || echo "일부 실패(로그 확인)"
+      - name: 고정 페이지 (개인정보처리방침 등)
         run: mkdir -p site && cp -r pages/. site/
+      - run: python pipeline/manifest.py
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
