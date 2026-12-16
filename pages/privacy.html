@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>몽치날씨 개인정보처리방침</title>
+<style>
+  body { font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; max-width: 760px; margin: 0 auto; padding: 24px 20px 60px; line-height: 1.7; color: #222; }
+  h1 { font-size: 1.6em; margin-bottom: .2em; }
+  h2 { font-size: 1.15em; margin-top: 2em; border-bottom: 1px solid #ddd; padding-bottom: .3em; }
+  table { border-collapse: collapse; width: 100%; font-size: .95em; }
+  th, td { border: 1px solid #ccc; padding: 6px 8px; text-align: left; vertical-align: top; }
+  th { background: #f4f4f4; }
+  .meta { color: #666; font-size: .9em; }
+</style>
+</head>
+<body>
+<h1>몽치날씨 개인정보처리방침</h1>
+<p class="meta">시행일: 2026년 12월 16일</p>
+
+<p>몽치날씨(이하 "앱")는 개인 개발자가 만든 날씨 앱입니다. 앱은 회원가입이나 로그인이 없고, 개발자는 이용자의 개인정보나 위치정보를 서버로 받거나 보관하지 않습니다. 이 방침은 앱이 기기 안에서 어떤 정보를 쓰고, 날씨를 받아오기 위해 어떤 정보를 어디로 보내는지 설명합니다.</p>
+
+<h2>1. 개발자가 수집하는 개인정보</h2>
+<p>개발자는 이름, 전화번호, 이메일, 기기 식별번호, 광고 ID 등 어떤 개인정보도 수집하지 않습니다. 앱에는 광고, 이용 통계(애널리틱스), 오류 수집 도구가 들어 있지 않습니다.</p>
+
+<h2>2. 위치정보의 이용</h2>
+<p>이용자가 위치 권한을 허용하면, 앱은 현재 위치의 날씨를 보여 주기 위해 기기의 위치(위도·경도)를 확인합니다.</p>
+<ul>
+  <li>위치는 기기 안에서만 처리되며 개발자에게 전송되지 않습니다.</li>
+  <li>마지막으로 확인한 위치와 이용자가 추가한 지역 목록은 다음 실행과 위젯, 날씨 변화 알림을 위해 기기 안에만 저장됩니다.</li>
+  <li>위치 권한을 허용하지 않아도 지역을 직접 검색해 추가하면 앱을 쓸 수 있습니다.</li>
+  <li>앱은 백그라운드 위치 권한을 요청하지 않습니다.</li>
+</ul>
+
+<h2>3. 날씨 정보를 받기 위해 외부로 보내는 정보</h2>
+<p>날씨와 대기질 정보를 받아오기 위해 아래 기관과 서비스에 요청을 보냅니다. 이 요청에는 이용자를 알아볼 수 있는 정보(이름, 연락처, 기기 식별번호 등)가 포함되지 않습니다.</p>
+<table>
+  <tr><th>보내는 곳</th><th>보내는 정보</th><th>목적</th></tr>
+  <tr><td>기상청 (공공데이터포털 apis.data.go.kr)</td><td>위치를 약 5km 단위로 바꾼 예보 격자 번호, 지역 코드</td><td>현재 날씨, 시간별·주간 예보, 특보</td></tr>
+  <tr><td>한국환경공단 에어코리아 (공공데이터포털)</td><td>가장 가까운 측정소를 찾기 위한 좌표, 측정소 이름</td><td>미세먼지·초미세먼지 등 대기질</td></tr>
+  <tr><td>몽치날씨 데이터 서버 (GitHub Pages, oilbean-ybsong.github.io)</td><td>위치 정보 없음 (공통 데이터 파일만 내려받음)</td><td>바람 지도, 미세먼지 예보</td></tr>
+  <tr><td>OpenStreetMap 지도 타일 서버</td><td>화면에 보이는 지도 영역의 타일 번호</td><td>바람 지도·전국 지도 배경</td></tr>
+  <tr><td>기기의 주소 변환 기능 (Android Geocoder)</td><td>위도·경도 또는 검색어</td><td>지역 이름 표시, 지역 검색</td></tr>
+</table>
+<p>각 서비스가 요청을 처리하면서 남기는 접속 기록(IP 주소 등)은 해당 기관·회사의 방침을 따릅니다.</p>
+
+<h2>4. 기기에 저장되는 정보와 보관 기간</h2>
+<p>설정, 추가한 지역 목록, 마지막 위치, 최근 받은 날씨 정보는 기기 안의 앱 저장공간에만 저장됩니다. 앱을 삭제하거나 휴대폰 설정에서 앱 데이터를 지우면 함께 삭제됩니다.</p>
+
+<h2>5. 앱이 요청하는 권한</h2>
+<table>
+  <tr><th>권한</th><th>필수 여부</th><th>사용 목적</th></tr>
+  <tr><td>위치 (대략적·정확한 위치)</td><td>선택</td><td>현재 위치의 날씨를 자동으로 보여 줌</td></tr>
+  <tr><td>알림</td><td>선택</td><td>비·눈 시작과 그침, 낙뢰 등 날씨 변화 알림</td></tr>
+  <tr><td>인터넷, 네트워크 상태</td><td>필수</td><td>날씨 정보 받기</td></tr>
+</table>
+<p>선택 권한은 허용하지 않아도 앱의 기본 기능을 쓸 수 있으며, 휴대폰 설정 &gt; 애플리케이션 &gt; 몽치날씨 &gt; 권한에서 언제든 바꿀 수 있습니다.</p>
+
+<h2>6. 제3자 제공 및 처리 위탁</h2>
+<p>개발자는 이용자의 개인정보를 제3자에게 제공하거나 처리를 위탁하지 않습니다.</p>
+
+<h2>7. 만 14세 미만 아동</h2>
+<p>앱은 개인정보를 수집하지 않으므로 아동의 개인정보도 수집하지 않습니다.</p>
+
+<h2>8. 문의처</h2>
+<p>개인정보 보호책임자: 몽치날씨 개발자<br>
+문의: <a href="https://github.com/oilbean-ybsong/mongchi-weather-data/issues">github.com/oilbean-ybsong/mongchi-weather-data/issues</a> 또는 원스토어 앱 상세 화면의 판매자 이메일</p>
+<p>개인정보 침해에 대한 신고나 상담은 개인정보침해신고센터(privacy.kisa.or.kr, 국번 없이 118), 개인정보분쟁조정위원회(www.kopico.go.kr, 1833-6972)에 할 수 있습니다.</p>
+
+<h2>9. 방침의 변경</h2>
+<p>이 방침이 바뀌면 이 페이지에 시행일과 함께 알립니다.</p>
+</body>
+</html>

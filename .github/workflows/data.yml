@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["pipeline/**", ".github/workflows/**"]
+    paths: ["pipeline/**", "pages/**", ".github/workflows/**"]
 permissions:
   contents: read
   pages: write
@@ -27,6 +27,8 @@ jobs:
           ADS_KEY: ${{ secrets.ADS_KEY }}
           OUT_DIR: site
         run: python pipeline/build_data.py || echo "일부 데이터 실패(로그 확인)"
+      - name: Add static pages (개인정보처리방침 등)
+        run: mkdir -p site && cp -r pages/. site/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
