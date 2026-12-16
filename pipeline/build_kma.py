@@ -39,14 +39,14 @@ def log(*a):
     print(*a, flush=True)
 
 
-def call(path, params, tries=3):
+def call(path, params, tries=2):
     """공공데이터포털 호출. 정상(resultCode 00/03)이면 JSON dict, 아니면 None."""
     p = dict(params)
     p["serviceKey"] = KEY
     last = None
     for i in range(tries):
         try:
-            r = S.get(f"{BASE}{path}", params=p, timeout=20)
+            r = S.get(f"{BASE}{path}", params=p, timeout=12)
             txt = r.text.strip()
             if r.status_code != 200 or txt.startswith("<"):
                 last = f"HTTP {r.status_code} {txt[:120]!r}"
@@ -250,11 +250,31 @@ def build_air(now, meta):
     meta["air_updated"] = now.isoformat()
 
 
+def preflight(now):
+    """먼저 한 건만 불러 보고 접속·키 상태를 로그에 남긴다. 안 되면 나머지는 건너뛴다(이전 파일 유지)."""
+    b = ncst_base(now)
+    p = {"serviceKey": KEY, "pageNo": 1, "numOfRows": 10, "dataType": "JSON", "base_date": b[0], "base_time": b[1], "nx": 60, "ny": 127}
+    for i in range(3):
+        t0 = time.time()
+        try:
+            r = S.get(f"{BASE}/1360000/VilageFcstInfoService_2.0/getUltraSrtNcst", params=p, timeout=15)
+            log(f"사전 점검: HTTP {r.status_code}, {time.time() - t0:.1f}초, {r.text[:200]!r}")
+            if r.status_code == 200 and r.text.strip().startswith("{"):
+                return True
+        except Exception as e:  # noqa
+            log(f"사전 점검 실패({time.time() - t0:.1f}초):", repr(e)[:200])
+        time.sleep(3)
+    return False
+
+
 def main():
     if not KEY:
         log("DATA_GO_KR_KEY 없음: 기상청·에어코리아 건너뜀")
         return 0
     now = datetime.now(KST)
+    if not preflight(now):
+        log("공공데이터포털에 접속할 수 없어 이번 회차는 건너뜀")
+        return 1
     meta = read("meta.json") or {}
     only = sys.argv[1:] or ["kma", "mid", "air"]
     with ThreadPoolExecutor(int(os.environ.get("WORKERS", "8"))) as pool:
