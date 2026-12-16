@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["pipeline/**", ".github/workflows/**"]
+    paths: ["pipeline/**", "pages/**", ".github/workflows/**"]
 permissions:
   contents: read
   pages: write
@@ -44,6 +44,8 @@ jobs:
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
         run: python pipeline/build_kma.py || echo "일부 실패(로그 확인)"
+      - name: 고정 페이지 (개인정보처리방침 등)
+        run: mkdir -p site && cp -r pages/. site/
       - run: python pipeline/manifest.py
       - uses: actions/upload-pages-artifact@v3
         with:
