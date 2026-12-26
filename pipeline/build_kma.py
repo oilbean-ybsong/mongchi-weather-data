@@ -17,6 +17,7 @@
 import hashlib
 import json
 import os
+import re
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -35,8 +36,13 @@ S.headers["User-Agent"] = "MongchiWeatherPipeline/1.0"
 STATS = {"ok": 0, "fail": 0}
 
 
+def redact(s):
+    """오류 문구에 들어 있는 요청 주소에서 키를 지운다(실행 기록은 누구나 볼 수 있음)."""
+    return re.sub(r"(serviceKey=)[^&\s\"')]*", r"\1***", str(s))
+
+
 def log(*a):
-    print(*a, flush=True)
+    print(*(redact(x) for x in a), flush=True)
 
 
 def call(path, params, tries=2):
@@ -58,7 +64,7 @@ def call(path, params, tries=2):
                     return j
                 last = f"resultCode {code} {j.get('response', {}).get('header', {}).get('resultMsg')}"
         except Exception as e:  # noqa
-            last = repr(e)[:160]
+            last = redact(repr(e))[:160]
         time.sleep(1.5 * (i + 1))
     STATS["fail"] += 1
     log("실패", path, {k: v for k, v in params.items()}, last)
@@ -110,8 +116,14 @@ def ncst_base(now):
 
 
 def ufcst_base(now):
+    # 매시 30분 발표, 약 45분부터 제공. 그 전이면 한 시간 앞 발표분
     t = now - timedelta(minutes=45)
     return t.strftime("%Y%m%d"), t.strftime("%H30")
+
+
+def latest_base(now):
+    """실황과 초단기예보가 모두 나와 있는 가장 최신 발표시각(시 단위)."""
+    return (now - timedelta(minutes=45)).strftime("%Y%m%d%H00")
 
 
 def mid_candidates(now):
@@ -162,7 +174,14 @@ def build_kma(now, meta, pool):
     vr = [ok for k, ok in res if k == "v"]
     if vr and sum(vr) >= len(vr) * 0.9:
         meta["vilage_base"] = "".join(vb)
+    # 접속은 됐으니 이 발표분은 시도한 것으로 남긴다(일부 실패가 계속돼도 다시 받느라 하루 한도를 쓰지 않도록)
+    meta["ncst_base"] = latest_base(now)
+    nr = [ok for k, ok in res if k in ("u", "n")]
+    if sum(nr) < len(nr) * 0.9:
+        log("기상청 자료를 충분히 받지 못함")
+        return False
     meta["kma_updated"] = now.isoformat()
+    return True
 
 
 def build_mid(now, meta, pool):
@@ -262,7 +281,7 @@ def preflight(now):
             if r.status_code == 200 and r.text.strip().startswith("{"):
                 return True
         except Exception as e:  # noqa
-            log(f"사전 점검 실패({time.time() - t0:.1f}초):", repr(e)[:200])
+            log(f"사전 점검 실패({time.time() - t0:.1f}초):", redact(repr(e))[:200])
         time.sleep(3)
     return False
 
@@ -277,16 +296,17 @@ def main():
         return 1
     meta = read("meta.json") or {}
     only = sys.argv[1:] or ["kma", "mid", "air"]
+    ok = True
     with ThreadPoolExecutor(int(os.environ.get("WORKERS", "8"))) as pool:
         if "air" in only:
             build_air(now, meta)
         if "mid" in only:
             build_mid(now, meta, pool)
         if "kma" in only:
-            build_kma(now, meta, pool)
+            ok = build_kma(now, meta, pool)
     write("meta.json", meta)
     log("호출", STATS)
-    return 0
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":

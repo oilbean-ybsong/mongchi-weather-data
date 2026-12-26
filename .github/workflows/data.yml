@@ -1,22 +1,43 @@
 name: mongchi-data
 on:
   schedule:
-    - cron: "50 * * * *"   # 매시 50분: 기상청 초단기(매시 30분 발표, 45분 제공) 직후
+    # 20분마다 확인하고, 기상청 새 발표가 있을 때만 받는다(kma_due.py).
+    # GitHub 이 예약을 자주 건너뛰어 기회를 늘려 둔 것. 정각은 붐벼서 피함.
+    - cron: "7,27,47 * * * *"
   workflow_dispatch:
+    inputs:
+      attempt:
+        description: "접속 실패로 다시 도는 횟수(자동 입력)"
+        default: "0"
   push:
     branches: [main]
     paths: ["pipeline/**", "pages/**", ".github/workflows/**"]
 permissions:
   contents: read
-  pages: write
-  id-token: write
 concurrency:
   group: pages
   cancel-in-progress: false
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      due: ${{ steps.due.outputs.due }}
+    env:
+      PAGES_URL: https://oilbean-ybsong.github.io/mongchi-weather-data
+      FORCE: ${{ github.event_name == 'push' }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install requests
+      - id: due
+        run: python pipeline/kma_due.py
   build:
+    needs: check
+    if: needs.check.outputs.due == 'yes'
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    outputs:
+      kma: ${{ steps.kma.outcome }}
     env:
       OUT_DIR: site
       PAGES_URL: https://oilbean-ybsong.github.io/mongchi-weather-data
@@ -41,9 +62,11 @@ jobs:
             echo "바람: 아직 6시간 안 됨, 이전 파일 사용"
           fi
       - name: 기상청·에어코리아
+        id: kma
+        continue-on-error: true   # 못 받아도 이전 파일과 바람은 배포하고, 마지막 result 에서 실패로 표시
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
-        run: python pipeline/build_kma.py || echo "일부 실패(로그 확인)"
+        run: python pipeline/build_kma.py
       - name: 고정 페이지 (개인정보처리방침 등)
         run: mkdir -p site && cp -r pages/. site/
       - run: python pipeline/manifest.py
@@ -53,9 +76,32 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+  result:
+    needs: [build, deploy]
+    if: always() && needs.build.result != 'skipped' && (needs.build.outputs.kma != 'success' || needs.deploy.result != 'success')
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write   # 새 서버(다른 IP)에서 다시 실행하기 위해
+    steps:
+      - name: 새 서버에서 다시 시도 (최대 3번)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ATTEMPT: ${{ inputs.attempt || '0' }}
+        run: |
+          case "$ATTEMPT" in
+            0|1|2) gh workflow run data.yml -R "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" -f attempt=$((ATTEMPT + 1)) ;;
+            *) echo "세 번 다시 해도 실패. 다음 예약 때 다시 시도" ;;
+          esac
+      - name: 실패로 표시
+        run: |
+          echo "::error::기상청 자료를 새로 받지 못했거나 배포에 실패했습니다"
+          exit 1
